@@ -50,7 +50,13 @@ class Snake:
     def move(self):
         cur = self.get_head_position()
         x, y = self.direction
-        new = (((cur[0] + (x * BLOCK_SIZE)) % SCREEN_WIDTH), (cur[1] + (y * BLOCK_SIZE)) % SCREEN_HEIGHT)
+        new_x = cur[0] + (x * BLOCK_SIZE)
+        new_y = cur[1] + (y * BLOCK_SIZE)
+        # Check if new position is outside screen bounds
+        if new_x < 0 or new_x >= SCREEN_WIDTH or new_y < 0 or new_y >= SCREEN_HEIGHT:
+            self.reset()
+            return
+        new = (new_x, new_y)
         if len(self.positions) > 2 and new in self.positions[2:]:
             self.reset()
         else:
@@ -60,7 +66,9 @@ class Snake:
 
     def reset(self):
         self.length = 1
-        self.positions = [((SCREEN_WIDTH // 2), (SCREEN_HEIGHT // 2))]
+        new_pos = (random.randint(0, SCREEN_WIDTH // BLOCK_SIZE - 1) * BLOCK_SIZE,
+                   random.randint(0, SCREEN_HEIGHT // BLOCK_SIZE - 1) * BLOCK_SIZE)
+        self.positions = [new_pos]
         self.direction = random.choice([UP, DOWN, LEFT, RIGHT])
         self.dead = True
 
@@ -75,13 +83,13 @@ class Snake:
             if event.type == pygame.QUIT:
                 pygame.quit()
             elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_UP:
+                if event.key == pygame.K_UP or event.key == pygame.K_w:
                     self.turn(UP)
-                elif event.key == pygame.K_DOWN:
+                elif event.key == pygame.K_DOWN or event.key == pygame.K_s:
                     self.turn(DOWN)
-                elif event.key == pygame.K_LEFT:
+                elif event.key == pygame.K_LEFT or event.key == pygame.K_a:
                     self.turn(LEFT)
-                elif event.key == pygame.K_RIGHT:
+                elif event.key == pygame.K_RIGHT or event.key == pygame.K_d:
                     self.turn(RIGHT)
 
 # Food class
@@ -112,6 +120,20 @@ def draw_text(surface, text, color, x, y):
     surface.blit(textobj, textrect)
 
 # Main function
+def load_best_score():
+    try:
+        with open("best_score.txt", "r") as f:
+            return int(f.read())
+    except:
+        return 0
+
+def save_best_score(score):
+    try:
+        with open("best_score.txt", "w") as f:
+            f.write(str(score))
+    except:
+        pass
+
 def main():
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
     pygame.display.set_caption("Snake Game")
@@ -121,14 +143,24 @@ def main():
     food.randomize_position(snake.positions)
 
     score = 0
+    best_score = load_best_score()
 
     while True:
         screen.fill(BLACK)
+
+        # Draw grid
+        for x in range(0, SCREEN_WIDTH, BLOCK_SIZE):
+            pygame.draw.line(screen, (50, 50, 50), (x, 0), (x, SCREEN_HEIGHT))
+        for y in range(0, SCREEN_HEIGHT, BLOCK_SIZE):
+            pygame.draw.line(screen, (50, 50, 50), (0, y), (SCREEN_WIDTH, y))
 
         snake.handle_keys()
         snake.move()
 
         if snake.dead:
+            if score > best_score:
+                best_score = score
+                save_best_score(best_score)
             score = 0
             snake.dead = False
             food.randomize_position(snake.positions)
@@ -142,6 +174,7 @@ def main():
         food.draw(screen)
 
         draw_text(screen, f"Score: {score}", WHITE, 10, 10)
+        draw_text(screen, f"Best Score: {best_score}", WHITE, 10, 40)
 
         pygame.display.update()
         CLOCK.tick(10)
